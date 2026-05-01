@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Boxing Champion Clicker Pro</title>
+    <style>
+        :root {
+            --bg: #1a1a2e; --panel: #16213e; --primary: #e94560; --text: #fff;
+            --btn: #0f3460; --btn-hover: #1a5b9c; --border: #333;
+        }
+        * { 
+            box-sizing: border-box; margin: 0; padding: 0; user-select: none; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: var(--bg); color: var(--text); padding: 10px; 
+            height: 100vh; overflow: hidden;
+        }
+        h1, h2, h3 { color: var(--primary); margin-bottom: 10px; }
+        button { background-color: var(--btn); color: var(--text); border: none; padding: 8px 12px; margin: 5px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.2s; touch-action: manipulation; }
+        button:hover { background-color: var(--btn-hover); }
+        button:disabled { background-color: #555; cursor: not-allowed; }
+        
+        #game-container { display: flex; flex-direction: column; max-width: 1200px; margin: auto; gap: 10px; height: 100%; }
+        #header { display: flex; justify-content: space-between; background-color: var(--panel); padding: 15px; border-radius: 8px; border: 2px solid var(--primary); flex-shrink: 0; }
+        #main-area { display: flex; gap: 10px; flex: 1; overflow: hidden; }
+        
+        #stats-zone { flex: 0 0 280px; background-color: var(--panel); border-radius: 8px; padding: 15px; overflow-y: auto; border: 1px solid var(--border); }
+        #combat-zone { flex: 1; background-color: var(--panel); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; border: 1px solid var(--border); }
+        #ui-zone { flex: 0 0 350px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;}
+        
+        #boss-img { 
+            width: 200px; height: 200px; background-color: #333; border-radius: 50%; display: flex; align-items: center; justify-content: center; 
+            font-size: 80px; cursor: pointer; border: 5px solid var(--primary); transition: transform 0.05s; box-shadow: 0 0 20px rgba(233, 69, 96, 0.5); 
+            touch-action: manipulation;
+        }
+        #boss-img:active { transform: scale(0.95); }
+        .hp-bar-container { width: 80%; height: 25px; background-color: #444; border-radius: 15px; margin-top: 20px; overflow: hidden; border: 2px solid #222; position: relative;}
+        #hp-bar { height: 100%; background-color: #e94560; width: 100%; transition: width 0.1s; }
+        #boss-hp-text { position: absolute; top: 2px; width: 100%; text-align: center; font-weight: bold; font-size: 14px; text-shadow: 1px 1px 2px #000; }
+        
+        .tabs { display: flex; flex-wrap: wrap; gap: 5px; background-color: var(--panel); padding: 10px; border-radius: 8px; border: 1px solid var(--border); flex-shrink: 0;}
+        .tab-btn { flex: 1; min-width: 70px; text-align: center; padding: 8px 5px; font-size: 13px;}
+        .panel { background-color: var(--panel); border-radius: 8px; padding: 15px; flex: 1; overflow-y: auto; display: none; border: 1px solid var(--border); }
+        .panel.active { display: block; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 10px; margin-top: 10px; }
+        .slot { width: 60px; height: 60px; background-color: #333; border: 2px dashed #666; border-radius: 5px; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; font-size: 28px; touch-action: manipulation;}
+        .slot.filled { border-style: solid; }
+        .slot:hover { transform: scale(1.05); }
+
+        .rarity-1 { border-color: #aaa; color: #aaa; box-shadow: 0 0 5px #aaa; } 
+        .rarity-2 { border-color: #4da6ff; color: #4da6ff; box-shadow: 0 0 8px #4da6ff; } 
+        .rarity-3 { border-color: #b366ff; color: #b366ff; box-shadow: 0 0 12px #b366ff; } 
+        .rarity-4 { border-color: #ffcc00; color: #ffcc00; box-shadow: 0 0 15px #ffcc00; } 
+
+        .list-item { background: #2a2a40; margin-bottom: 8px; padding: 10px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 14px;}
+        
+        #leaderboard-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+        #leaderboard-table th, #leaderboard-table td { border: 1px solid #444; padding: 6px; text-align: left; }
+        #leaderboard-table th { background-color: var(--primary); }
+
+        .text-green { color: #4CAF50; font-weight: bold;}
+        .text-gold { color: #FFD700; font-weight: bold;}
+        .text-red { color: #ff4d4d; font-weight: bold;}
+
+        #modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: 0.2s; }
+        #modal-overlay.active { opacity: 1; pointer-events: all; }
+        #modal-box { background: var(--panel); border: 2px solid var(--primary); border-radius: 10px; width: 350px; max-width: 90%; padding: 20px; position: relative; text-align: center; box-shadow: 0 0 30px rgba(233, 69, 96, 0.4); transform: scale(0.8); transition: 0.2s; }
+        #modal-overlay.active #modal-box { transform: scale(1); }
+        .close-btn { position: absolute; top: 5px; right: 10px; font-size: 24px; cursor: pointer; color: #aaa; padding: 5px;}
+        .close-btn:hover { color: #fff; }
+        #modal-body { margin: 15px 0; font-size: 16px; line-height: 1.5; }
+        #modal-footer { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+        .dmg-text { position: fixed; color: #ff3333; font-weight: 900; font-size: 28px; pointer-events: none; animation: floatUp 0.8s ease-out forwards; z-index: 50; text-shadow: 2px 2px 0 #000, -1px -1px 0 #fff; }
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -100px) scale(1.5); opacity: 0; }
+        }
+
+        @media (max-width: 800px) {
+            body { overflow-y: auto; height: auto; min-height: 100vh; }
+            #header { flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+            #header > div { text-align: center !important; width: 100%;}
+            #main-area { flex-direction: column; overflow: visible; }
+            #combat-zone { order: 1; flex: 0 0 auto; padding: 30px 10px; }
+            #ui-zone     { order: 2; flex: 0 0 auto; overflow: visible; }
+            #stats-zone  { order: 3; flex: 0 0 auto; margin-bottom: 20px; }
+            #boss-img { width: 160px; height: 160px; font-size: 60px; }
+            .hp-bar-container { width: 95%; }
+            .tab-btn { flex: 1 1 30%; }
+            .panel { overflow: visible; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="header">
+        <div>
+            <h2 id="disp-name">Player</h2>
+            <div>Stage: <span id="disp-stage" class="text-gold">1</span> | <span id="t-rebirths">Tái sinh</span>: <span id="disp-rebirths">0</span></div>
+        </div>
+        <div style="text-align: right;">
+            <h3 class="text-gold">$<span id="disp-money">0</span></h3>
+            <h3 class="text-green"><span id="t-score">Điểm</span>: <span id="disp-score">0</span></h3>
+            <small id="disp-ip" style="color:#aaa; font-size:10px;">Đang lấy IP...</small>
+        </div>
+    </div>
+
+    <div id="main-area">
+        <!-- Bảng chỉ số -->
+        <div id="stats-zone">
+            <h3 id="t-stats-title" style="text-align: center; border-bottom: 1px solid #444; padding-bottom: 10px;">BẢNG CHỈ SỐ</h3>
+            <ul style="line-height: 2.2; list-style: none; margin-top: 10px; font-size: 15px;">
+                <li><span id="t-base-pow">Sức mạnh gốc</span>: <span id="stat-base" class="text-gold">1</span></li>
+                <li><span id="t-equip-pow">Từ trang bị</span>: <span id="stat-equip" class="text-green">+0</span></li>
+                <li><span id="t-rebirth-buff">Buff tái sinh</span>: <span id="stat-rebirth">x1.0</span></li>
+                <hr style="border-color:#444; margin: 10px 0;">
+                <li style="font-size: 18px;"><strong><span id="t-total-pow">Tổng Click</span>: <span id="stat-total" style="color:var(--primary)">1</span></strong></li>
+                <li><span id="t-idle-pow">Sức mạnh nhàn rỗi</span>: <span id="stat-idle" class="text-gold">0</span>/s</li>
+            </ul>
+            <hr style="border-color:#444; margin: 15px 0;">
+            <h3 id="t-rebirth-title" style="text-align: center;">TÁI SINH</h3>
+            <p id="t-rebirth-desc" style="font-size: 12px; margin-bottom: 10px; color: #aaa; text-align: justify;">Yêu cầu: Stage 50. Xóa Tiền, Stage, Nâng cấp (Giữ lại đồ). Thưởng: +0.1 Hệ số Sức mạnh vĩnh viễn!</p>
+            <button id="btn-rebirth" onclick="game.rebirth()" style="width: 100%; background: #b30000;">Thực Hiện Tái Sinh</button>
+        </div>
+
+        <!-- Màn hình chiến đấu -->
+        <div id="combat-zone">
+            <h2 id="boss-name" style="font-size: 28px; margin-bottom: 30px;">Boss Stage 1</h2>
+            <div id="boss-img" onpointerdown="game.punch(event)">🥊</div>
+            <div class="hp-bar-container">
+                <div id="hp-bar"></div>
+                <div id="boss-hp-text"><span id="disp-hp">10</span> / <span id="disp-maxhp">10</span></div>
+            </div>
+        </div>
+
+        <!-- UI Zone -->
+        <div id="ui-zone">
+            <div class="tabs">
+                <button class="tab-btn" onclick="ui.switchTab('upgrades')" id="tab-upg">Nâng cấp</button>
+                <button class="tab-btn" onclick="ui.switchTab('inventory')" id="tab-inv">Trang bị</button>
+                <button class="tab-btn" onclick="ui.switchTab('shop')" id="tab-shop">Shop</button>
+                <button class="tab-btn" onclick="ui.switchTab('leaderboard')" id="tab-lb">Xếp hạng</button>
+                <button class="tab-btn" onclick="ui.switchTab('settings')" id="tab-set">Cài đặt</button>
+            </div>
+
+            <div id="upgrades" class="panel active">
+                <h3 id="t-upg-title">Hệ thống Nâng cấp</h3>
+                <div class="list-item">
+                    <div>
+                        <strong id="t-upg-pow">Sức mạnh (Click)</strong><br>
+                        <small id="t-upg-pow-desc">Tăng sát thương mỗi lần bấm.</small>
+                    </div>
+                    <button onclick="game.upgrade('power')"><span class="t-btn-upg">Nâng</span>: $<span id="cost-power">10</span></button>
+                </div>
+                <div class="list-item">
+                    <div>
+                        <strong id="t-upg-idle">Tay Đấm Thuê</strong><br>
+                        <small id="t-upg-idle-desc">Tự động đánh mỗi giây.</small>
+                    </div>
+                    <button onclick="game.upgrade('idle')"><span class="t-btn-hire">Thuê</span>: $<span id="cost-idle">50</span></button>
+                </div>
+            </div>
+
+            <div id="inventory" class="panel">
+                <h3 id="t-equip-title">Đang Trang Bị (<span id="count-equip">0</span>/<span id="max-equip">1</span>)</h3>
+                <div id="equip-grid" class="grid"></div>
+                
+                <h3 style="margin-top: 20px;" id="t-inv-title">Kho Đồ (<span id="count-inv">0</span>/<span id="max-inv">5</span>)</h3>
+                <div id="inv-grid" class="grid"></div>
+            </div>
+
+            <div id="shop" class="panel">
+                <h3 id="t-shop-title">Shop Gacha & Mở Rộng</h3>
+                <div class="list-item">
+                    <div><strong id="t-gacha-1">Rương Thường</strong></div>
+                    <button onclick="game.gacha('normal')"><span class="t-btn-buy">Mua</span>: $100</button>
+                </div>
+                <div class="list-item">
+                    <div><strong id="t-gacha-2">Rương Cao Cấp</strong></div>
+                    <button onclick="game.gacha('premium')"><span class="t-btn-buy">Mua</span>: $1K</button>
+                </div>
+                <div class="list-item">
+                    <div><strong id="t-gacha-3">Rương Huyền Thoại</strong></div>
+                    <button onclick="game.gacha('legendary')"><span class="t-btn-buy">Mua</span>: $10K</button>
+                </div>
+                <hr style="border-color: #444; margin: 15px 0;">
+                <div class="list-item">
+                    <div><strong id="t-slot-inv">Thêm 1 ô Kho</strong> (Max 20)</div>
+                    <button id="btn-upg-inv" onclick="game.upgradeSlot('inv')"><span class="t-btn-buy">Mua</span>: $<span id="cost-inv">500</span></button>
+                </div>
+                <div class="list-item">
+                    <div><strong id="t-slot-equip">Thêm 1 ô Trang bị</strong> (Max 5)</div>
+                    <button id="btn-upg-equip" onclick="game.upgradeSlot('equip')"><span class="t-btn-buy">Mua</span>: $<span id="cost-equip">2000</span></button>
+                </div>
+            </div>
+
+            <div id="leaderboard" class="panel">
+                <h3 id="t-lb-title">Bảng Xếp Hạng</h3>
+                <small style="color: #aaa; font-size: 11px;">*Cập nhật thời gian thực</small>
+                <table id="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>Top</th>
+                            <th id="t-lb-name">Tên</th>
+                            <th id="t-lb-score">Tổng Điểm</th>
+                            <th id="t-lb-stage">Stage Max</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lb-body"></tbody>
+                </table>
+            </div>
+
+            <div id="settings" class="panel">
+                <h3 id="t-set-title">Cài Đặt</h3>
+                <div class="list-item">
+                    <div><strong id="t-set-name">Đổi Tên</strong></div>
+                    <div>
+                        <input type="text" id="input-name" style="padding: 5px; width: 100px;">
+                        <button onclick="game.setName()" id="t-btn-save">Lưu</button>
+                    </div>
+                </div>
+                <div class="list-item">
+                    <div><strong id="t-set-sound">Âm Thanh</strong></div>
+                    <button id="btn-sound" onclick="game.toggleSound()">Bật</button>
+                </div>
+                <div class="list-item">
+                    <div><strong id="t-set-lang">Ngôn Ngữ</strong></div>
+                    <button onclick="ui.toggleLang()">Tiếng Việt / English</button>
+                </div>
+                <button onclick="game.hardReset()" style="background: red; margin-top: 20px; width:100%;" id="t-btn-reset">Xóa Toàn Bộ Dữ Liệu</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modal-overlay">
+    <div id="modal-box">
+        <span class="close-btn" onclick="modal.close()">&times;</span>
+        <h2 id="modal-title" style="margin-bottom: 10px;">Title</h2>
+        <div id="modal-body">Message</div>
+        <div id="modal-footer"></div>
+    </div>
+</div>
+
+<script>
+    // Tạo một phần tử để hiển thị trạng thái trên màn hình
+const statusDisplay = document.createElement('div');
+statusDisplay.id = 'player-status';
+statusDisplay.style.position = 'fixed';
+statusDisplay.style.top = '100px';
+statusDisplay.style.left = '10px';
+statusDisplay.style.padding = '5px 10px';
+statusDisplay.style.borderRadius = '5px';
+statusDisplay.style.fontWeight = 'bold';
+statusDisplay.style.zIndex = '1000';
+document.body.appendChild(statusDisplay);
+
+// Hàm cập nhật trạng thái
+function updateOnlineStatus() {
+    if (navigator.onLine) {
+        statusDisplay.textContent = 'Trạng thái: Đang trực tuyến';
+        statusDisplay.style.color = '#155724';
+    } else {
+        statusDisplay.textContent = 'Trạng thái: Ngoại tuyến';
+        statusDisplay.style.color = '#721c24';
+    }
+}
+
+// Lắng nghe sự kiện thay đổi kết nối
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+
+// Chạy hàm kiểm tra ngay khi tải trang
+updateOnlineStatus();
+const LANG = {
+    vi: {
+        rebirths: "Tái sinh", score: "Điểm", statsTitle: "BẢNG CHỈ SỐ", basePow: "Sức mạnh gốc", equipPow: "Từ trang bị",
+        rebirthBuff: "Buff tái sinh", totalPow: "Tổng Click", idlePow: "Sức mạnh nhàn rỗi",
+        rebirthTitle: "TÁI SINH", rebirthDesc: "Yêu cầu: Stage 50. Xóa Tiền, Stage, Nâng cấp (Giữ lại đồ). Thưởng: +0.1 Hệ số Sức mạnh vĩnh viễn!",
+        tabUpg: "Nâng cấp", tabInv: "Trang bị", tabShop: "Shop", tabLb: "Xếp hạng", tabSet: "Cài đặt",
+        upgTitle: "Hệ thống Nâng cấp", upgPow: "Sức mạnh (Click)", upgPowDesc: "Tăng sát thương mỗi lần bấm.",
+        upgIdle: "Tay Đấm Thuê", upgIdleDesc: "Tự động đánh mỗi giây.", btnUpg: "Nâng", btnHire: "Thuê",
+        equipTitle: "Đang Trang Bị", invTitle: "Kho Đồ",
+        shopTitle: "Shop Gacha & Mở Rộng", gacha1: "Rương Thường", gacha2: "Rương Cao Cấp", gacha3: "Rương Huyền Thoại",
+        slotInv: "Thêm 1 ô Kho", slotEquip: "Thêm 1 ô Trang bị", btnBuy: "Mua",
+        lbTitle: "Bảng Xếp Hạng", lbName: "Tên", lbScore: "Tổng Điểm", lbStage: "Stage Max",
+        setTitle: "Cài Đặt", setName: "Đổi Tên", setSound: "Âm Thanh", setLang: "Ngôn Ngữ", btnSave: "Lưu", btnReset: "Xóa Toàn Bộ Dữ Liệu",
+        on: "Bật", off: "Tắt", you: "(Bạn)",
+        sysNotice: "Thông Báo", notEnoughMoney: "Không đủ tiền!", invFull: "Kho đã đầy!", equipFull: "Hết ô trang bị!",
+        stageReq: "Chưa đạt yêu cầu Stage!", resetWarn: "Xóa toàn bộ dữ liệu. Bạn có chắc không?",
+        rebirthWarn: "Tái sinh sẽ reset Tiền, Stage, Chỉ số nâng cấp (Giữ đồ). Tiếp tục?",
+        rebirthSuccess: "Tái sinh thành công! Hệ số sức mạnh tăng.",
+        congratulations: "🎉 Chúc Mừng 🎉", youGot: "Bạn nhận được",
+        equipAct: "Trang bị", unequipAct: "Tháo", sellAct: "Bán", closeAct: "Đóng",
+        itemOptions: "Tùy chọn trang bị", soldFor: "Đã bán nhận được",
+        rarities: ["", "Thường", "Hiếm", "Epic", "Huyền thoại"],
+        items: ["Găng tay", "Băng quấn", "Giày boxing", "Quần đùi", "Đai vô địch"]
+    },
+    en: {
+        rebirths: "Rebirths", score: "Score", statsTitle: "STATS PANEL", basePow: "Base Power", equipPow: "From Equip",
+        rebirthBuff: "Rebirth Buff", totalPow: "Total Click", idlePow: "Idle Power",
+        rebirthTitle: "REBIRTH", rebirthDesc: "Req: Stage 50. Reset Money, Stage, Upgrades (Keep items). Reward: +0.1 Power Multiplier forever!",
+        tabUpg: "Upgrades", tabInv: "Inventory", tabShop: "Shop", tabLb: "Ranking", tabSet: "Settings",
+        upgTitle: "Upgrade System", upgPow: "Power (Click)", upgPowDesc: "Increase click damage.",
+        upgIdle: "Hired Boxer", upgIdleDesc: "Auto attack every second.", btnUpg: "Up", btnHire: "Hire",
+        equipTitle: "Equipped", invTitle: "Inventory",
+        shopTitle: "Gacha & Expansion", gacha1: "Normal Chest", gacha2: "Premium Chest", gacha3: "Legend Chest",
+        slotInv: "+1 Inv Slot", slotEquip: "+1 Equip Slot", btnBuy: "Buy",
+        lbTitle: "Leaderboard", lbName: "Name", lbScore: "Total Score", lbStage: "Max Stage",
+        setTitle: "Settings", setName: "Change Name", setSound: "Sound", setLang: "Language", btnSave: "Save", btnReset: "Hard Reset Data",
+        on: "On", off: "Off", you: "(You)",
+        sysNotice: "System Notice", notEnoughMoney: "Not enough money!", invFull: "Inventory is full!", equipFull: "Equip slots full!",
+        stageReq: "Stage requirement not met!", resetWarn: "Wipe all data. Are you sure?",
+        rebirthWarn: "Rebirth resets Money, Stage, Upgrades (Keeps items). Continue?",
+        rebirthSuccess: "Rebirth successful! Power multiplier increased.",
+        congratulations: "🎉 Congratulations 🎉", youGot: "You received",
+        equipAct: "Equip", unequipAct: "Unequip", sellAct: "Sell", closeAct: "Close",
+        itemOptions: "Item Options", soldFor: "Sold for",
+        rarities: ["", "Common", "Rare", "Epic", "Legendary"],
+        items: ["Gloves", "Bandages", "Boxing Shoes", "Shorts", "Champion Belt"]
+    }
+};
+function T(key) { return LANG[state.settings.lang][key]; }
+
+const GACHA_PRICES = { normal: 100, premium: 1000, legendary: 10000 };
+const ICONS = ["🧤", "🩹", "👟", "🩳", "🏆"];
+const RARITIES = [
+    { id: 1, multi: 1, class: "rarity-1" },
+    { id: 2, multi: 3, class: "rarity-2" },
+    { id: 3, multi: 10, class: "rarity-3" },
+    { id: 4, multi: 50, class: "rarity-4" }
+];
+
+// Danh sách BOTS dùng làm fallback khi máy chủ lỗi hoặc không có mạng
+const BOTS = [
+    { name: "Ali_Bot", score: 50000, maxStage: 45 },
+    { name: "Tyson_Bot", score: 120000, maxStage: 60 },
+    { name: "Rocky_Bot", score: 8500, maxStage: 20 },
+    { name: "Pacquiao_Bot", score: 32000, maxStage: 35 },
+    { name: "Mayweather_Bot", score: 200000, maxStage: 75 }
+];
+
+let state = {
+    ip: "Đang xác định...", // Thêm trường lưu IP
+    name: "Player", money: 0, score: 0, totalScore: 0, stage: 1, highestStage: 1, rebirths: 0,
+    basePower: 1, powerLvl: 0, idlePower: 0, idleLvl: 0, bossHp: 10, bossMaxHp: 10,
+    maxInv: 5, maxEquip: 1, invSlotLvl: 0, equipSlotLvl: 0,
+    inventory: [], equipped: [], settings: { sound: true, lang: 'vi' }
+};
+
+// ==========================================
+// CẤU HÌNH API MÁY CHỦ THỰC TẾ CỦA BẠN TẠI ĐÂY
+const SERVER_API_URL_SAVE = "https://your-api-server.com/api/save";
+const SERVER_API_URL_LEADERBOARD = "https://your-api-server.com/api/leaderboard";
+// ==========================================
+
+const modal = {
+    open: () => document.getElementById('modal-overlay').classList.add('active'),
+    close: () => document.getElementById('modal-overlay').classList.remove('active'),
+    show: (title, body, buttonsHtml) => {
+        document.getElementById('modal-title').innerHTML = title;
+        document.getElementById('modal-body').innerHTML = body;
+        document.getElementById('modal-footer').innerHTML = buttonsHtml;
+        modal.open();
+    },
+    alert: (msg) => { modal.show(T('sysNotice'), msg, `<button onclick="modal.close()">${T('closeAct')}</button>`); },
+    confirm: (msg, onYes) => {
+        window.tempConfirm = () => { modal.close(); onYes(); };
+        modal.show(T('sysNotice'), msg, `<button onclick="tempConfirm()" style="background:#e94560">OK</button><button onclick="modal.close()">Hủy/Cancel</button>`);
+    },
+    itemAction: (id, isEquipped) => {
+        let list = isEquipped ? state.equipped : state.inventory;
+        let item = list.find(i => i.id === id);
+        if(!item) return;
+        
+        let sellPrice = item.power * 20;
+        let typeName = LANG[state.settings.lang].items[item.typeIdx];
+        let rarityName = LANG[state.settings.lang].rarities[item.rarity.id];
+
+        let bodyHtml = `
+            <div class="slot filled ${item.rarity.class}" style="margin: 0 auto 10px; font-size:40px; width:80px; height:80px; cursor:default;">${item.icon}</div>
+            <strong style="color:var(--primary); font-size:18px">${typeName}</strong><br>Cấp độ: ${rarityName}<br>
+            <span class="text-green">+${item.power} ${T('upgPow')}</span>
+        `;
+        let btnAction = isEquipped 
+            ? `<button onclick="game.unequip('${id}'); modal.close()">${T('unequipAct')}</button>`
+            : `<button onclick="game.equip('${id}'); modal.close()" style="background:#4CAF50">${T('equipAct')}</button>`;
+        let btns = `${btnAction}<button onclick="game.sell('${id}', ${sellPrice}, ${isEquipped}); modal.close()" style="background:#b30000">${T('sellAct')} ($${ui.format(sellPrice)})</button>`;
+        modal.show(T('itemOptions'), bodyHtml, btns);
+    }
+};
+
+const ui = {
+    applyLanguage: () => {
+        document.getElementById('t-rebirths').innerText = T('rebirths');
+        document.getElementById('t-score').innerText = T('score');
+        document.getElementById('t-stats-title').innerText = T('statsTitle');
+        document.getElementById('t-base-pow').innerText = T('basePow');
+        document.getElementById('t-equip-pow').innerText = T('equipPow');
+        document.getElementById('t-rebirth-buff').innerText = T('rebirthBuff');
+        document.getElementById('t-total-pow').innerText = T('totalPow');
+        document.getElementById('t-idle-pow').innerText = T('idlePow');
+        document.getElementById('t-rebirth-title').innerText = T('rebirthTitle');
+        document.getElementById('t-rebirth-desc').innerText = T('rebirthDesc');
+        document.getElementById('tab-upg').innerText = T('tabUpg');
+        document.getElementById('tab-inv').innerText = T('tabInv');
+        document.getElementById('tab-shop').innerText = T('tabShop');
+        document.getElementById('tab-lb').innerText = T('tabLb');
+        document.getElementById('tab-set').innerText = T('tabSet');
+        document.getElementById('t-upg-title').innerText = T('upgTitle');
+        document.getElementById('t-upg-pow').innerText = T('upgPow');
+        document.getElementById('t-upg-pow-desc').innerText = T('upgPowDesc');
+        document.getElementById('t-upg-idle').innerText = T('upgIdle');
+        document.getElementById('t-upg-idle-desc').innerText = T('upgIdleDesc');
+        document.querySelectorAll('.t-btn-upg').forEach(el => el.innerText = T('btnUpg'));
+        document.querySelectorAll('.t-btn-hire').forEach(el => el.innerText = T('btnHire'));
+        document.querySelectorAll('.t-btn-buy').forEach(el => el.innerText = T('btnBuy'));
+        document.getElementById('t-equip-title').childNodes[0].nodeValue = T('equipTitle') + " (";
+        document.getElementById('t-inv-title').childNodes[0].nodeValue = T('invTitle') + " (";
+        document.getElementById('t-shop-title').innerText = T('shopTitle');
+        document.getElementById('t-gacha-1').innerText = T('gacha1');
+        document.getElementById('t-gacha-2').innerText = T('gacha2');
+        document.getElementById('t-gacha-3').innerText = T('gacha3');
+        document.getElementById('t-slot-inv').innerText = T('slotInv');
+        document.getElementById('t-slot-equip').innerText = T('slotEquip');
+        document.getElementById('t-lb-title').innerText = T('lbTitle');
+        document.getElementById('t-lb-name').innerText = T('lbName');
+        document.getElementById('t-lb-score').innerText = T('lbScore');
+        document.getElementById('t-lb-stage').innerText = T('lbStage');
+        document.getElementById('t-set-title').innerText = T('setTitle');
+        document.getElementById('t-set-name').innerText = T('setName');
+        document.getElementById('t-set-sound').innerText = T('setSound');
+        document.getElementById('t-set-lang').innerText = T('setLang');
+        document.getElementById('t-btn-save').innerText = T('btnSave');
+        document.getElementById('t-btn-reset').innerText = T('btnReset');
+        document.getElementById('btn-sound').innerText = state.settings.sound ? T('on') : T('off');
+        document.getElementById('btn-rebirth').innerText = T('rebirthTitle');
+    },
+    switchTab: (tabId) => {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+    },
+    update: () => {
+        document.getElementById('disp-name').innerText = state.name;
+        document.getElementById('disp-stage').innerText = state.stage;
+        document.getElementById('disp-rebirths').innerText = state.rebirths;
+        document.getElementById('disp-money').innerText = ui.format(state.money);
+        document.getElementById('disp-score').innerText = ui.format(state.score);
+        document.getElementById('disp-ip').innerText = "IP: " + state.ip;
+        
+        document.getElementById('boss-name').innerText = `Boss Stage ${state.stage}`;
+        document.getElementById('disp-hp').innerText = ui.format(Math.ceil(state.bossHp));
+        document.getElementById('disp-maxhp').innerText = ui.format(state.bossMaxHp);
+        document.getElementById('hp-bar').style.width = `${Math.max(0, (state.bossHp / state.bossMaxHp) * 100)}%`;
+        
+        let totalPow = game.getTotalPower();
+        document.getElementById('cost-power').innerText = ui.format(game.getCost('power'));
+        document.getElementById('cost-idle').innerText = ui.format(game.getCost('idle'));
+        
+        document.getElementById('count-inv').innerText = state.inventory.length;
+        document.getElementById('max-inv').innerText = state.maxInv;
+        document.getElementById('count-equip').innerText = state.equipped.length;
+        document.getElementById('max-equip').innerText = state.maxEquip;
+        
+        document.getElementById('cost-inv').innerText = ui.format(500 * Math.pow(2, state.invSlotLvl));
+        document.getElementById('cost-equip').innerText = ui.format(2000 * Math.pow(3, state.equipSlotLvl));
+        document.getElementById('btn-upg-inv').disabled = state.maxInv >= 20;
+        document.getElementById('btn-upg-equip').disabled = state.maxEquip >= 5;
+
+        document.getElementById('stat-base').innerText = ui.format(state.basePower);
+        document.getElementById('stat-equip').innerText = "+" + ui.format(game.getEquipPower());
+        document.getElementById('stat-rebirth').innerText = "x" + (1 + state.rebirths * 0.1).toFixed(1);
+        document.getElementById('stat-total').innerText = ui.format(totalPow);
+        document.getElementById('stat-idle').innerText = ui.format(state.idlePower);
+        document.getElementById('btn-rebirth').disabled = state.stage < 50;
+    },
+    renderItems: () => {
+        const rSlot = (item, eq) => item ? `<div class="slot filled ${item.rarity.class}" onclick="modal.itemAction('${item.id}', ${eq})">${item.icon}</div>` : `<div class="slot"></div>`;
+        document.getElementById('equip-grid').innerHTML = Array.from({length: state.maxEquip}, (_,i) => rSlot(state.equipped[i], true)).join('');
+        document.getElementById('inv-grid').innerHTML = Array.from({length: state.maxInv}, (_,i) => rSlot(state.inventory[i], false)).join('');
+    },
+    renderLeaderboard: (serverData) => {
+        // Nếu có data server thì dùng, không thì dùng BOTS để test offline
+        let players = serverData || BOTS;
+        let allPlayers = [...players];
+
+        // Tự gán bản thân vào mảng nếu server chưa trả về IP của mình (hoặc offline)
+        let myIndex = allPlayers.findIndex(p => p.ip === state.ip);
+        if(myIndex === -1) {
+            allPlayers.push({ name: state.name + ` ${T('you')}`, score: state.totalScore, maxStage: state.highestStage, ip: state.ip });
+        } else {
+            allPlayers[myIndex].name += ` ${T('you')}`;
+        }
+
+        allPlayers.sort((a, b) => b.score - a.score);
+        
+        // Render top 100
+        document.getElementById('lb-body').innerHTML = allPlayers.slice(0, 100).map((p, i) => `<tr style="${p.name.includes(T('you')) ? "background-color: #331a00;" : ""}"><td>${i + 1}</td><td>${p.name}</td><td>${ui.format(p.score)}</td><td>${p.maxStage}</td></tr>`).join('');
+    },
+    format: (num) => num >= 1000000 ? (num/1000000).toFixed(2) + "M" : (num >= 1000 ? (num/1000).toFixed(2) + "K" : Math.floor(num).toString()),
+    playSound: () => {
+        if(!state.settings.sound) return;
+        try {
+            let ctx = new (window.AudioContext || window.webkitAudioContext)();
+            let osc = ctx.createOscillator(); let gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(300, ctx.currentTime);
+            gain.gain.setValueAtTime(0.05, ctx.currentTime);
+            osc.start(); gain.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.1);
+            osc.stop(ctx.currentTime + 0.1);
+        } catch(e) {}
+    },
+    spawnDamageText: (x, y, amount) => {
+        let div = document.createElement('div'); div.className = 'dmg-text'; div.innerText = "-" + ui.format(amount);
+        let offsetX = (Math.random() - 0.5) * 40; div.style.left = (x + offsetX) + 'px'; div.style.top = (y - 20) + 'px';
+        document.body.appendChild(div); setTimeout(() => div.remove(), 800);
+    },
+    toggleLang: () => { state.settings.lang = state.settings.lang === 'vi' ? 'en' : 'vi'; ui.applyLanguage(); ui.renderItems(); game.fetchLeaderboard(); }
+};
+
+const game = {
+    init: async () => {
+        // 1. Lấy thông tin IP của người chơi khi mở game
+        try {
+            let res = await fetch('https://api.ipify.org?format=json');
+            let data = await res.json();
+            state.ip = data.ip;
+        } catch(e) { 
+            state.ip = "Offline_" + Math.floor(Math.random() * 10000); 
+        }
+
+        // 2. Khôi phục dữ liệu đã lưu
+        let saved = localStorage.getItem('boxingClickerSavePro');
+        if(saved) {
+            let parsed = JSON.parse(saved);
+            // Kế thừa data cũ nhưng lấy đè lại IP mới nhận dạng được
+            state = { ...state, ...parsed, ip: state.ip };
+        }
+
+        ui.applyLanguage(); ui.update(); ui.renderItems(); 
+        
+        // 3. Tải xếp hạng lần đầu
+        game.fetchLeaderboard();
+
+        // 4. Vòng lặp cơ chế Idle (Mỗi giây)
+        setInterval(() => {
+            if(state.idlePower > 0) {
+                state.bossHp -= state.idlePower; state.money += state.idlePower; state.score += state.idlePower; state.totalScore += state.idlePower;
+                if(state.bossHp <= 0) game.nextStage();
+                ui.update();
+            }
+            game.saveLocal(); 
+            // Cập nhật fake score cho BOTS để tạo hiệu ứng khi chơi offline
+            BOTS.forEach(b => { b.score += Math.floor(Math.random() * 50); });
+        }, 1000);
+
+        // 5. Vòng lặp đồng bộ Server (Mỗi 5 giây để tránh spam API)
+        setInterval(() => {
+            game.syncToServer();
+            game.fetchLeaderboard();
+        }, 5000);
+    },
+    
+    // Lưu tạm vào thiết bị
+    saveLocal: () => localStorage.setItem('boxingClickerSavePro', JSON.stringify(state)),
+    
+    // Tự động Gửi dữ liệu qua server theo IP
+    syncToServer: async () => {
+        try {
+            await fetch(SERVER_API_URL_SAVE, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    ip: state.ip, 
+                    name: state.name, 
+                    score: state.totalScore, 
+                    maxStage: state.highestStage,
+                    fullData: state // Gửi nguyên bản toàn bộ data của người chơi
+                })
+            });
+        } catch(e) {
+            // Không làm gì nếu không có server/mạng
+        }
+    },
+
+    // Kéo dữ liệu xếp hạng từ server
+    fetchLeaderboard: async () => {
+        try {
+            let res = await fetch(SERVER_API_URL_LEADERBOARD);
+            if(res.ok) {
+                let serverData = await res.json();
+                ui.renderLeaderboard(serverData);
+                return;
+            }
+        } catch(e) {
+            // Lỗi kết nối -> Dùng Fallback (BOTS)
+        }
+        ui.renderLeaderboard(null); // render fallback
+    },
+
+    hardReset: () => modal.confirm(T('resetWarn'), () => { localStorage.removeItem('boxingClickerSavePro'); location.reload(); }),
+    getCost: (type) => type === 'power' ? Math.floor(10 * Math.pow(1.5, state.powerLvl)) : Math.floor(50 * Math.pow(1.6, state.idleLvl)),
+    getEquipPower: () => state.equipped.reduce((s, i) => s + i.power, 0),
+    getTotalPower: () => (state.basePower + game.getEquipPower()) * (1 + (state.rebirths * 0.1)),
+    
+    punch: (e) => {
+        e.preventDefault(); 
+        ui.playSound();
+        let dmg = game.getTotalPower();
+        let x = e.clientX || (e.touches && e.touches[0].clientX) || window.innerWidth/2;
+        let y = e.clientY || (e.touches && e.touches[0].clientY) || window.innerHeight/2;
+        ui.spawnDamageText(x, y, dmg);
+        
+        state.bossHp -= dmg; state.money += dmg; state.score += dmg; state.totalScore += dmg;
+        if(state.bossHp <= 0) game.nextStage();
+        ui.update();
+    },
+    nextStage: () => {
+        state.stage++; if(state.stage > state.highestStage) state.highestStage = state.stage;
+        state.money += state.stage * 10; state.bossMaxHp = Math.floor(10 * Math.pow(1.2, state.stage - 1)); state.bossHp = state.bossMaxHp;
+    },
+    upgrade: (type) => {
+        let cost = game.getCost(type);
+        if(state.money >= cost) {
+            state.money -= cost;
+            if(type === 'power') { state.basePower += Math.floor(1 + state.powerLvl * 0.5); state.powerLvl++; } 
+            else { state.idlePower += Math.floor(2 + state.idleLvl * 1); state.idleLvl++; }
+            ui.update();
+        } else modal.alert(T('notEnoughMoney'));
+    },
+    upgradeSlot: (type) => {
+        let isInv = type === 'inv';
+        let cost = isInv ? 500 * Math.pow(2, state.invSlotLvl) : 2000 * Math.pow(3, state.equipSlotLvl);
+        if((isInv ? state.maxInv < 20 : state.maxEquip < 5) && state.money >= cost) {
+            state.money -= cost;
+            if(isInv) { state.maxInv++; state.invSlotLvl++; } else { state.maxEquip++; state.equipSlotLvl++; }
+            ui.update(); ui.renderItems();
+        } else if (state.money < cost) modal.alert(T('notEnoughMoney'));
+    },
+    gacha: (type) => {
+        let cost = GACHA_PRICES[type];
+        if(state.money < cost) return modal.alert(T('notEnoughMoney'));
+        if(state.inventory.length >= state.maxInv) return modal.alert(T('invFull'));
+        
+        state.money -= cost; let roll = Math.random() * 100;
+        let rId = type === 'normal' ? (roll < 80 ? 1 : roll < 99 ? 2 : 3) : (type === 'premium' ? (roll < 50 ? 2 : roll < 90 ? 3 : 4) : (roll < 50 ? 3 : 4));
+        let rarity = RARITIES.find(r => r.id === rId); let tIdx = Math.floor(Math.random() * ICONS.length);
+        
+        let newItem = { id: 'item_' + Date.now() + Math.floor(Math.random()*1000), typeIdx: tIdx, icon: ICONS[tIdx], rarity: rarity, power: Math.floor((Math.random() * 10 + 5) * rarity.multi) };
+        state.inventory.push(newItem); ui.update(); ui.renderItems();
+
+        let typeName = LANG[state.settings.lang].items[tIdx]; let rName = LANG[state.settings.lang].rarities[rId];
+        modal.show(T('congratulations'), `<p>${T('youGot')}:</p><div class="slot filled ${rarity.class}" style="margin: 15px auto; width:80px; height:80px; font-size:40px; cursor:default;">${newItem.icon}</div><strong style="font-size:20px; color:var(--primary)">${typeName}</strong><br>Cấp độ: ${rName}<br><span class="text-green" style="font-size: 18px;">+${newItem.power} ${T('upgPow')}</span>`, `<button onclick="modal.close()">${T('closeAct')}</button>`);
+    },
+    equip: (id) => {
+        if(state.equipped.length >= state.maxEquip) return modal.alert(T('equipFull'));
+        let idx = state.inventory.findIndex(i => i.id === id);
+        if(idx > -1) { state.equipped.push(state.inventory.splice(idx, 1)[0]); ui.update(); ui.renderItems(); }
+    },
+    unequip: (id) => {
+        if(state.inventory.length >= state.maxInv) return modal.alert(T('invFull'));
+        let idx = state.equipped.findIndex(i => i.id === id);
+        if(idx > -1) { state.inventory.push(state.equipped.splice(idx, 1)[0]); ui.update(); ui.renderItems(); }
+    },
+    sell: (id, price, isEquipped) => {
+        let list = isEquipped ? state.equipped : state.inventory; let idx = list.findIndex(i => i.id === id);
+        if(idx > -1) { list.splice(idx, 1); state.money += price; ui.update(); ui.renderItems(); modal.alert(`${T('soldFor')} $${ui.format(price)}`); }
+    },
+    rebirth: () => {
+        if(state.stage < 50) return modal.alert(T('stageReq'));
+        modal.confirm(T('rebirthWarn'), () => {
+            state.rebirths++; state.stage = 1; state.money = 0; state.score = 0; 
+            state.basePower = 1; state.powerLvl = 0; state.idlePower = 0; state.idleLvl = 0; state.bossMaxHp = 10; state.bossHp = 10;
+            ui.update(); modal.alert(T('rebirthSuccess'));
+        });
+    },
+    setName: () => { 
+        let val = document.getElementById('input-name').value; 
+        if(val.trim()) { 
+            state.name = val.substring(0, 15); 
+            ui.update(); 
+            game.syncToServer(); // Gọi đồng bộ ngay lập tức khi đổi tên
+            game.fetchLeaderboard();
+        } 
+    },
+    toggleSound: () => { state.settings.sound = !state.settings.sound; document.getElementById('btn-sound').innerText = state.settings.sound ? T('on') : T('off'); }
+};
+
+window.onload = game.init;
+</script>
+</body>
+</html>
